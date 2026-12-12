@@ -7,21 +7,21 @@ Legend: `[ ]` not started, `[~]` implemented by the agent, awaiting owner verifi
 ## Task 1: Core server and login
 
 ### 1.1 Project skeleton and config
-- [ ] `package.json`: name "gringotts", "type": "module", private, scripts: `start` = `node src/server.js`, `test` = `node --test`, `set-password` = `node scripts/set-password.js`, `smoke` = `node scripts/smoke.js`. No dependencies.
-- [ ] `.gitattributes` containing exactly `* text=auto eol=lf`
-- [ ] `src/config.js` exports one frozen object: `host` fixed to `'127.0.0.1'` (not configurable), `port` (default 8787, overridable by the `PORT` env var only), `dataDir` (`./data` resolved from the project root), `sessionSeconds` 43200, lockout settings (`maxFailures` 5, `windowSeconds` 600, `lockSeconds` 300), `failDelayMs` 300, `maxBodyBytes` 4096.
+- [~] `package.json`: name "gringotts", "type": "module", private, scripts: `start` = `node src/server.js`, `test` = `node --test`, `set-password` = `node scripts/set-password.js`, `smoke` = `node scripts/smoke.js`. No dependencies.
+- [~] `.gitattributes` containing exactly `* text=auto eol=lf`
+- [~] `src/config.js` exports one frozen object: `host` fixed to `'127.0.0.1'` (not configurable), `port` (default 8787, overridable by the `PORT` env var only), `dataDir` (`./data` resolved from the project root), `sessionSeconds` 43200, lockout settings (`maxFailures` 5, `windowSeconds` 600, `lockSeconds` 300), `failDelayMs` 300, `maxBodyBytes` 4096.
 
 ### 1.2 HTTP helpers (`src/http-utils.js`)
-- [ ] `securityHeaders()` returns: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Content-Security-Policy: default-src 'self'; style-src 'self'; script-src 'self'`.
-- [ ] `sendJson(res, status, body, extraHeaders)` applies the security headers plus `Cache-Control: no-store` and `Content-Type: application/json`.
-- [ ] `readJsonBody(req, maxBytes)` rejects with an error carrying `status` 413 when the body is too large (stop reading as soon as the limit is passed) and `status` 400 for invalid JSON.
-- [ ] `getBearerToken(req)` returns the token string or `null`.
+- [~] `securityHeaders()` returns: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Content-Security-Policy: default-src 'self'; style-src 'self'; script-src 'self'`.
+- [~] `sendJson(res, status, body, extraHeaders)` applies the security headers plus `Cache-Control: no-store` and `Content-Type: application/json`.
+- [~] `readJsonBody(req, maxBytes)` rejects with an error carrying `status` 413 when the body is too large (stop reading as soon as the limit is passed) and `status` 400 for invalid JSON.
+- [~] `getBearerToken(req)` returns the token string or `null`.
 
 ### 1.3 Static files (`src/static.js`) and placeholder page
-- [ ] Exported pure function `resolveStaticPath(rootDir, urlPath)` returns an absolute file path inside `rootDir` or `null`. It must return `null` for: `..` segments, encoded `%2e%2e`, backslashes, null bytes (raw or `%00`), absolute paths, Windows drive letters, and malformed percent-encoding. `/` maps to `index.html`. Query strings are ignored.
-- [ ] `serveStatic(req, res, rootDir)` handles only GET and HEAD, sends correct Content-Type for html, css, js, svg, png, ico, json, sends the security headers, and returns 404 for unknown files.
-- [ ] `public/index.html`: a minimal page whose title and heading say "Gringotts". No inline script or style.
-- [ ] `test/static.test.js` (`node:test`): the resolver accepts `/` and `/app.js`, and rejects each of the cases listed above.
+- [~] Exported pure function `resolveStaticPath(rootDir, urlPath)` returns an absolute file path inside `rootDir` or `null`. It must return `null` for: `..` segments, encoded `%2e%2e`, backslashes, null bytes (raw or `%00`), absolute paths, Windows drive letters, and malformed percent-encoding. `/` maps to `index.html`. Query strings are ignored.
+- [~] `serveStatic(req, res, rootDir)` handles only GET and HEAD, sends correct Content-Type for html, css, js, svg, png, ico, json, sends the security headers, and returns 404 for unknown files.
+- [~] `public/index.html`: a minimal page whose title and heading say "Gringotts". No inline script or style.
+- [~] `test/static.test.js` (`node:test`): the resolver accepts `/` and `/app.js`, and rejects each of the cases listed above.
 
 ### 1.4 Passwords and sessions (`src/auth.js`)
 - [ ] `hashPassword(password)` uses `crypto.scrypt` with a random 16-byte salt and returns `{ salt, hash, params }` (hex or base64 strings). `verifyPassword(password, record)` uses `crypto.timingSafeEqual` and checks lengths first. Never log or store the plaintext password.
@@ -43,6 +43,7 @@ Legend: `[ ]` not started, `[~]` implemented by the agent, awaiting owner verifi
 - [ ] Missing or invalid token returns 401 `{"error":"unauthorized"}`. Unknown `/api/*` path returns 404 JSON. Wrong method on a known path returns 405 JSON. Everything else goes to the static handler (`./public`).
 - [ ] One log line per request (method, path without query string, status). Unhandled errors return a generic 500 and log the detail. SIGTERM and SIGINT close the server and exit 0.
 - [ ] Binds to the host and port from `config.js` only.
+- [ ] When reading a request body fails with status 413, send the response with the header Connection: close and destroy the request socket after the response has finished (res.on('finish', () => req.destroy())). Set server.requestTimeout and server.headersTimeout to 10 seconds. The login handler must treat a missing or non-string password as an invalid request (400).
 
 ### 1.8 `scripts/set-password.js`
 - [ ] Asks for a password with hidden input, twice, minimum 12 characters, then writes `data/auth.json`. Creates `data/` with mode 0o700 and the file with mode 0o600 (these modes only take effect on Linux, set them anyway). Overwrites an existing file only after an explicit "yes".
