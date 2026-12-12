@@ -1,0 +1,97 @@
+# Task checklist: Gringotts
+
+Legend: `[ ]` not started, `[~]` implemented by the agent, awaiting owner verification, `[x]` verified by the owner with real output. Only the owner sets `[x]`.
+
+---
+
+## Task 1: Core server and login
+
+### 1.1 Project skeleton and config
+- [ ] `package.json`: name "gringotts", "type": "module", private, scripts: `start` = `node src/server.js`, `test` = `node --test`, `set-password` = `node scripts/set-password.js`, `smoke` = `node scripts/smoke.js`. No dependencies.
+- [ ] `.gitattributes` containing exactly `* text=auto eol=lf`
+- [ ] `src/config.js` exports one frozen object: `host` fixed to `'127.0.0.1'` (not configurable), `port` (default 8787, overridable by the `PORT` env var only), `dataDir` (`./data` resolved from the project root), `sessionSeconds` 43200, lockout settings (`maxFailures` 5, `windowSeconds` 600, `lockSeconds` 300), `failDelayMs` 300, `maxBodyBytes` 4096.
+
+### 1.2 HTTP helpers (`src/http-utils.js`)
+- [ ] `securityHeaders()` returns: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Content-Security-Policy: default-src 'self'; style-src 'self'; script-src 'self'`.
+- [ ] `sendJson(res, status, body, extraHeaders)` applies the security headers plus `Cache-Control: no-store` and `Content-Type: application/json`.
+- [ ] `readJsonBody(req, maxBytes)` rejects with an error carrying `status` 413 when the body is too large (stop reading as soon as the limit is passed) and `status` 400 for invalid JSON.
+- [ ] `getBearerToken(req)` returns the token string or `null`.
+
+### 1.3 Static files (`src/static.js`) and placeholder page
+- [ ] Exported pure function `resolveStaticPath(rootDir, urlPath)` returns an absolute file path inside `rootDir` or `null`. It must return `null` for: `..` segments, encoded `%2e%2e`, backslashes, null bytes (raw or `%00`), absolute paths, Windows drive letters, and malformed percent-encoding. `/` maps to `index.html`. Query strings are ignored.
+- [ ] `serveStatic(req, res, rootDir)` handles only GET and HEAD, sends correct Content-Type for html, css, js, svg, png, ico, json, sends the security headers, and returns 404 for unknown files.
+- [ ] `public/index.html`: a minimal page whose title and heading say "Gringotts". No inline script or style.
+- [ ] `test/static.test.js` (`node:test`): the resolver accepts `/` and `/app.js`, and rejects each of the cases listed above.
+
+### 1.4 Passwords and sessions (`src/auth.js`)
+- [ ] `hashPassword(password)` uses `crypto.scrypt` with a random 16-byte salt and returns `{ salt, hash, params }` (hex or base64 strings). `verifyPassword(password, record)` uses `crypto.timingSafeEqual` and checks lengths first. Never log or store the plaintext password.
+- [ ] `createSessionStore({ now, ttlSeconds })` with `create()` (random 32-byte hex token), `isValid(token)`, `delete(token)`, and `purgeExpired()`. The clock `now` is injected (default `Date.now`). Expired tokens are removed on lookup. A purge timer, if any, must be `unref()`'d.
+
+### 1.5 Login lockout (`src/auth.js`)
+- [ ] `createLoginLimiter({ now, maxFailures, windowSeconds, lockSeconds })` with `check()` returning `{ allowed, retryAfterSeconds }`, `recordFailure()` and `recordSuccess()`. After 5 failures within 10 minutes it locks for 5 minutes. A success before the limit resets the counter. The clock is injected.
+
+### 1.6 Auth tests (`test/auth.test.js`)
+- [ ] Hash/verify round trip, wrong password fails, tampered hash fails.
+- [ ] Session create, lookup, expiry (using a fake clock), delete.
+- [ ] Limiter: five failures lock, success before five resets, lock expires after the lock time (fake clock).
+
+### 1.7 Server and routes (`src/server.js`)
+- [ ] Loads `data/auth.json` if present. If it is missing, the server still starts and `POST /api/login` returns 503 `{"error":"password not set"}`.
+- [ ] `GET /api/health` (no auth) returns 200 `{"ok":true}`.
+- [ ] `POST /api/login` with body `{"password":"..."}`: returns 429 with a `Retry-After` header while locked (without running scrypt), 401 `{"error":"invalid credentials"}` after a 300 ms delay on a wrong password, 200 `{"token":"...","expiresInSeconds":43200}` on success.
+- [ ] `POST /api/logout` (auth required) deletes the session and returns `{"ok":true}`. `GET /api/me` (auth required) returns `{"ok":true}`.
+- [ ] Missing or invalid token returns 401 `{"error":"unauthorized"}`. Unknown `/api/*` path returns 404 JSON. Wrong method on a known path returns 405 JSON. Everything else goes to the static handler (`./public`).
+- [ ] One log line per request (method, path without query string, status). Unhandled errors return a generic 500 and log the detail. SIGTERM and SIGINT close the server and exit 0.
+- [ ] Binds to the host and port from `config.js` only.
+
+### 1.8 `scripts/set-password.js`
+- [ ] Asks for a password with hidden input, twice, minimum 12 characters, then writes `data/auth.json`. Creates `data/` with mode 0o700 and the file with mode 0o600 (these modes only take effect on Linux, set them anyway). Overwrites an existing file only after an explicit "yes".
+
+### 1.9 `scripts/smoke.js`
+- [ ] Starts the server on a random free port with a temporary data directory and a test password, then checks and prints PASS/FAIL for each: health 200; wrong password 401; right password returns a token; `/api/me` is 401 without a token and 200 with one; after logout `/api/me` is 401; a raw request for `/../etc/passwd` sent with `node:http` (path not normalized) returns 404; an oversized body returns 413. Exits non-zero on any failure and removes the temporary directory.
+- [ ] To allow this, `src/server.js` exports a `createApp({ dataDir, port })` function and only auto-starts when run directly.
+
+### 1.10 README
+- [ ] `README.md` with three short sections: what Gringotts is, how to run the tests, how to set the password and start it on the server. Include the Linux-only checks the owner runs: `stat -c %a data/auth.json` should print 600, and `ss -ltn | grep 8787` should show 127.0.0.1.
+
+### Owner verification (the agent never edits these)
+- [ ] V1: `npm test` passes (real output pasted).
+- [ ] V2: `npm run smoke` all PASS (real output pasted).
+- [ ] V3: on the server, file mode 600 and bind on 127.0.0.1 only.
+- [ ] V4: Claude has audited `auth.js`, `static.js`, `server.js`.
+
+---
+
+## Task 2: Service control
+
+(Detailed subtasks are written before this task starts.)
+
+- [ ] 2.x Command runner module with an injectable `execFile` wrapper (fixed argv, timeouts, no shell).
+- [ ] 2.x Service definitions: `minecraft` (project `~/minecraft`, only service `mc`, stop timeout 60 s) and `nextcloud` (project `~/nextcloud`, services `app` and `db`, stop timeout 30 s).
+- [ ] 2.x State machine per service: `stopped`, `starting`, `running`, `stopping`, `error`. State is derived from Docker on startup and refreshed from Docker, not only from memory.
+- [ ] 2.x Health detection: Minecraft via the container's Docker health status, Nextcloud via a local HTTP check of its status page.
+- [ ] 2.x Endpoints: `GET /api/services`, `POST /api/services/:name/start`, `POST /api/services/:name/stop`. Start and stop answer 202 immediately, a second action on a busy service answers 409.
+- [ ] 2.x Tests with a fake command runner.
+
+## Task 3: System stats and RAM guard
+
+- [ ] 3.x `/proc/meminfo` parser with an injectable file reader (MemTotal, MemAvailable, SwapTotal, SwapFree).
+- [ ] 3.x `GET /api/stats` (memory and swap).
+- [ ] 3.x `GET /api/stats/containers` (per-container memory via `docker stats --no-stream`, only on request).
+- [ ] 3.x RAM guard: starting a service when estimated free memory afterwards is below the threshold returns 409 with the numbers, unless the request has `{"force":true}`.
+- [ ] 3.x Tests with fakes.
+
+## Task 4: Frontend
+
+- [ ] 4.x Login view and logout, token kept in memory or sessionStorage, 401 sends the user back to login.
+- [ ] 4.x Two toggles (Minecraft, Nextcloud). Disabled and grayed with a spinner in `starting` and `stopping`. Error state shown clearly.
+- [ ] 4.x RAM guard dialog with "Stop the other service first" and "Start anyway".
+- [ ] 4.x Optional task-manager panel, off by default. Polls only while open and the tab is visible (about every 4 s). Closing it stops all polling.
+- [ ] 4.x No constant polling: load status once, poll only during a transition, manual refresh button.
+- [ ] 4.x Dark, minimal, polished, works on a phone. No inline scripts or styles.
+
+## Task 5: Deployment and hardening
+
+- [ ] 5.x `deploy/gringotts.service` (systemd unit, runs as `ben`, restarts on failure, basic hardening options).
+- [ ] 5.x `docs/DEPLOY.md`: pull, set password, install the unit, `tailscale serve` setup, how to update.
+- [ ] 5.x End-to-end test checklist for the owner (login, both toggles, guard, panel, reboot persistence).
