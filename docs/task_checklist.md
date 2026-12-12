@@ -37,35 +37,35 @@ Legend: `[ ]` not started, `[~]` implemented by the agent, awaiting owner verifi
 - [x] Limiter: five failures lock, success before five resets, lock expires after the lock time (fake clock).
 
 ### 1.7 Server and routes (`src/server.js`)
-- [ ] Loads `data/auth.json` if present. If it is missing, the server still starts and `POST /api/login` returns 503 `{"error":"password not set"}`.
-- [ ] `GET /api/health` (no auth) returns 200 `{"ok":true}`.
-- [ ] `POST /api/login` with body `{"password":"..."}`: returns 429 with a `Retry-After` header while locked (without running scrypt), 401 `{"error":"invalid credentials"}` after a 300 ms delay on a wrong password, 200 `{"token":"...","expiresInSeconds":43200}` on success.
-- [ ] `POST /api/logout` (auth required) deletes the session and returns `{"ok":true}`. `GET /api/me` (auth required) returns `{"ok":true}`.
-- [ ] Missing or invalid token returns 401 `{"error":"unauthorized"}`. Unknown `/api/*` path returns 404 JSON. Wrong method on a known path returns 405 JSON. Everything else goes to the static handler (`./public`).
-- [ ] One log line per request (method, path without query string, status). Unhandled errors return a generic 500 and log the detail. SIGTERM and SIGINT close the server and exit 0.
-- [ ] Binds to the host and port from `config.js` only.
-- [ ] When reading a request body fails with status 413, send the response with the header Connection: close and destroy the request socket after the response has finished (res.on('finish', () => req.destroy())). Set server.requestTimeout and server.headersTimeout to 10 seconds. The login handler must treat a missing or non-string password as an invalid request (400).
-- [ ] Create the stores with createSessionStore({ ttlSeconds: config.sessionSeconds }) and createLoginLimiter(config.lockout). Run setInterval(() => sessions.purgeExpired(), 60000).unref().
-- [ ] In the login handler, call limiter.check(). If it is allowed, call limiter.recordFailure() immediately and synchronously, before verifying the password. Call limiter.recordSuccess() only if the password matches. This stops parallel requests from bypassing the five-attempt limit.
-- [ ] If data/auth.json exists but cannot be loaded, refuse to start: log a generic message and exit with code 1. Do not fall back to the password-not-set behavior.
+- [x] Loads `data/auth.json` if present. If it is missing, the server still starts and `POST /api/login` returns 503 `{"error":"password not set"}`.
+- [x] `GET /api/health` (no auth) returns 200 `{"ok":true}`.
+- [x] `POST /api/login` with body `{"password":"..."}`: returns 429 with a `Retry-After` header while locked (without running scrypt), 401 `{"error":"invalid credentials"}` after a 300 ms delay on a wrong password, 200 `{"token":"...","expiresInSeconds":43200}` on success.
+- [x] `POST /api/logout` (auth required) deletes the session and returns `{"ok":true}`. `GET /api/me` (auth required) returns `{"ok":true}`.
+- [x] Missing or invalid token returns 401 `{"error":"unauthorized"}`. Unknown `/api/*` path returns 404 JSON. Wrong method on a known path returns 405 JSON. Everything else goes to the static handler (`./public`).
+- [x] One log line per request (method, path without query string, status). Unhandled errors return a generic 500 and log the detail. SIGTERM and SIGINT close the server and exit 0.
+- [x] Binds to the host and port from `config.js` only.
+- [x] When reading a request body fails with status 413, send the response with the header Connection: close and destroy the request socket after the response has finished (res.on('finish', () => req.destroy())). Set server.requestTimeout and server.headersTimeout to 10 seconds. The login handler must treat a missing or non-string password as an invalid request (400).
+- [x] Create the stores with createSessionStore({ ttlSeconds: config.sessionSeconds }) and createLoginLimiter(config.lockout). Run setInterval(() => sessions.purgeExpired(), 60000).unref().
+- [x] In the login handler, call limiter.check(). If it is allowed, call limiter.recordFailure() immediately and synchronously, before verifying the password. Call limiter.recordSuccess() only if the password matches. This stops parallel requests from bypassing the five-attempt limit.
+- [x] If data/auth.json exists but cannot be loaded, refuse to start: log a generic message and exit with code 1. Do not fall back to the password-not-set behavior.
 
 ### 1.8 `scripts/set-password.js`
-- [ ] Asks for a password with hidden input, twice, minimum 12 characters, then writes `data/auth.json`. Creates `data/` with mode 0o700 and the file with mode 0o600 (these modes only take effect on Linux, set them anyway). Overwrites an existing file only after an explicit "yes".
+- [x] Asks for a password with hidden input, twice, minimum 12 characters, then writes `data/auth.json`. Creates `data/` with mode 0o700 and the file with mode 0o600 (these modes only take effect on Linux, set them anyway). Overwrites an existing file only after an explicit "yes".
 
 ### 1.9 `scripts/smoke.js`
-- [ ] Starts the server on a random free port with a temporary data directory and a test password, then checks and prints PASS/FAIL for each: health 200; wrong password 401; right password returns a token; `/api/me` is 401 without a token and 200 with one; after logout `/api/me` is 401; a raw request for `/../etc/passwd` sent with `node:http` (path not normalized) returns 404; an oversized body returns 413. Exits non-zero on any failure and removes the temporary directory.
-- [ ] To allow this, `src/server.js` exports a `createApp({ dataDir, port })` function and only auto-starts when run directly.
-- [ ] A second smoke check, on a separate app instance, fires 10 wrong-password logins in parallel. At most 5 may return 401 and the rest must return 429.
-- [ ] The parallel-lockout check runs last and on its own instance, so it does not lock the main smoke server.
+- [x] Starts the server on a random free port with a temporary data directory and a test password, then checks and prints PASS/FAIL for each: health 200; wrong password 401; right password returns a token; `/api/me` is 401 without a token and 200 with one; after logout `/api/me` is 401; a raw request for `/../etc/passwd` sent with `node:http` (path not normalized) returns 404; an oversized body returns 413. Exits non-zero on any failure and removes the temporary directory.
+- [x] To allow this, `src/server.js` exports a `createApp({ dataDir, port })` function and only auto-starts when run directly.
+- [x] A second smoke check, on a separate app instance, fires 10 wrong-password logins in parallel. At most 5 may return 401 and the rest must return 429.
+- [x] The parallel-lockout check runs last and on its own instance, so it does not lock the main smoke server.
 
 ### 1.10 README
-- [ ] `README.md` with three short sections: what Gringotts is, how to run the tests, how to set the password and start it on the server. Include the Linux-only checks the owner runs: `stat -c %a data/auth.json` should print 600, and `ss -ltn | grep 8787` should show 127.0.0.1.
+- [x] `README.md` with three short sections: what Gringotts is, how to run the tests, how to set the password and start it on the server. Include the Linux-only checks the owner runs: `stat -c %a data/auth.json` should print 600, and `ss -ltn | grep 8787` should show 127.0.0.1.
 
 ### Owner verification (the agent never edits these)
-- [ ] V1: `npm test` passes (real output pasted).
-- [ ] V2: `npm run smoke` all PASS (real output pasted).
+- [x] V1: `npm test` passes (real output pasted).
+- [x] V2: `npm run smoke` all PASS (real output pasted).
 - [ ] V3: on the server, file mode 600 and bind on 127.0.0.1 only.
-- [ ] V4: Claude has audited `auth.js`, `static.js`, `server.js`.
+- [x] V4: Claude has audited `auth.js`, `static.js`, `server.js`.
 
 ---
 

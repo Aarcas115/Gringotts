@@ -54,7 +54,7 @@ One Node process serves BOTH the JSON API and the static web UI. It is reachable
 
 ## Current state
 
-- Task 1 subtasks 1.1 to 1.6 are verified (31 tests passing, auth code reviewed). Next: 1.7, the server.
+- Task 1 is complete except V3 (Linux file-mode and bind checks, done in Task 5). 31 unit tests and 21 smoke checks pass, and the login was tested by hand. Next: Task 2, service control
 
 ## Session log
 
@@ -62,3 +62,4 @@ One Node process serves BOTH the JSON API and the static web UI. It is reachable
 - Applied corrections session to subtasks 1.1 to 1.3.
 - Applied corrections to src/auth.js and tests, and updated the checklist.
 - Auth code (1.4 to 1.6) corrected, tested and reviewed.
+- Server, password script, smoke test and README done and audited.
