@@ -29,6 +29,7 @@ One Node process serves BOTH the JSON API and the static web UI. It is reachable
 - Nextcloud: Docker Compose project in `~/nextcloud`. Services `app` (container `nextcloud-app-1`, published on port 8080) and `db` (container `nextcloud-db-1`). Both are started and stopped together.
 - Rough RAM needs, used by the RAM guard: Minecraft about 1800 MB, Nextcloud about 900 MB. The guard warns when available memory after the start would be below 300 MB. All three numbers live in one config object.
 - Graceful stop timeouts: Minecraft 60 s (it must save the world), Nextcloud 30 s.
+- Verified container names: minecraft (health: healthy), minecraft-playit-1, nextcloud-app-1, nextcloud-db-1. The Nextcloud status page check (/status.php) has not yet been verified against the real server.
 
 ## Conventions
 
@@ -54,7 +55,7 @@ One Node process serves BOTH the JSON API and the static web UI. It is reachable
 
 ## Current state
 
-- Task 1 is complete except V3 (Linux file-mode and bind checks, done in Task 5). 31 unit tests and 21 smoke checks pass, and the login was tested by hand. Next: Task 2, service control
+- Task 1 complete except V3. Task 2 in progress, starting with 2.1 to 2.4.
 
 ## Session log
 
