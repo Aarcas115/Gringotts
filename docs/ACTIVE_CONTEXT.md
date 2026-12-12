@@ -50,15 +50,15 @@ One Node process serves BOTH the JSON API and the static web UI. It is reachable
 
 - Only edit the files named in the Task. Do not restructure, rename or rewrite other files.
 - Aider cannot run commands. Do not write instructions to run tests, and never claim that tests pass. The owner runs everything and reports real output.
-- In `task_checklist.md`, set finished items to `[~]` (implemented, awaiting owner verification). NEVER set `[x]`. Only the owner does that.
-- At the end of every session, update "Current state" below and append one line to "Session log". Change nothing else in this file.
+- Aider does not edit anything under docs/. The owner updates the checklist and this file by hand after reviewing the output.
 
 ## Current state
 
-- Task 1 subtasks 1.1 to 1.3 are verified. Subtasks 1.4 to 1.6 are implemented with corrections applied and awaiting owner verification.
+- Task 1 subtasks 1.1 to 1.6 are verified (31 tests passing, auth code reviewed). Next: 1.7, the server.
 
 ## Session log
 
 - Implemented subtasks 1.1 to 1.3; awaiting owner verification.
 - Applied corrections session to subtasks 1.1 to 1.3.
 - Applied corrections to src/auth.js and tests, and updated the checklist.
+- Auth code (1.4 to 1.6) corrected, tested and reviewed.
