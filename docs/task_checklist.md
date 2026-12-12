@@ -71,14 +71,39 @@ Legend: `[ ]` not started, `[~]` implemented by the agent, awaiting owner verifi
 
 ## Task 2: Service control
 
-(Detailed subtasks are written before this task starts.)
+### 2.1 Command runner (`src/exec.js`)
+- [ ] `createRunner({ execFile, allowedFiles })` returns `{ run(file, args, { cwd, timeoutMs }) }`. `execFile` defaults to `child_process.execFile`, `allowedFiles` defaults to `['docker']`.
+- [ ] `run` rejects with a TypeError (a bug, not a Docker failure) when: `file` is not in `allowedFiles`, `args` is not an array of strings, an argument contains a NUL character or is longer than 500 characters, there are more than 64 arguments, `timeoutMs` is not a positive finite number, or `cwd` is given but is not an absolute path.
+- [ ] Otherwise `run` never rejects. It calls execFile with `shell: false`, `windowsHide: true`, `maxBuffer` 1 MB and `timeout: timeoutMs`, and resolves `{ ok, code, errorCode, timedOut, stdout, stderr }`: `ok` is true only for exit code 0, `code` is the numeric exit code or null, `errorCode` is a string like 'ENOENT' or null, `timedOut` is true when the process was killed by the timeout, stdout and stderr are cut to 4000 characters.
 
-- [ ] 2.x Command runner module with an injectable `execFile` wrapper (fixed argv, timeouts, no shell).
-- [ ] 2.x Service definitions: `minecraft` (project `~/minecraft`, only service `mc`, stop timeout 60 s) and `nextcloud` (project `~/nextcloud`, services `app` and `db`, stop timeout 30 s).
-- [ ] 2.x State machine per service: `stopped`, `starting`, `running`, `stopping`, `error`. State is derived from Docker on startup and refreshed from Docker, not only from memory.
-- [ ] 2.x Health detection: Minecraft via the container's Docker health status, Nextcloud via a local HTTP check of its status page.
-- [ ] 2.x Endpoints: `GET /api/services`, `POST /api/services/:name/start`, `POST /api/services/:name/stop`. Start and stop answer 202 immediately, a second action on a busy service answers 409.
-- [ ] 2.x Tests with a fake command runner.
+### 2.2 Docker wrapper (`src/docker.js`)
+- [ ] `createDocker({ run })` returns `{ composeUp(service), composeStop(service), inspect(containerName) }`.
+- [ ] `composeUp(service)` runs `docker compose up -d <services...>` with `cwd` = `service.projectDir` and a 120 s timeout. `composeStop(service)` runs `docker compose stop -t <stopTimeoutSeconds> <services...>` with a timeout of `(stopTimeoutSeconds + 30)` seconds. Both return the runner result unchanged.
+- [ ] `service` is validated: `projectDir` is an absolute path, `composeServices` is a non-empty array of names matching `/^[A-Za-z0-9_-]+$/`, `stopTimeoutSeconds` is a positive integer. A violation throws a TypeError.
+- [ ] `inspect(containerName)` accepts only names matching `/^[A-Za-z0-9][A-Za-z0-9_.-]*$/` (otherwise TypeError). It runs `docker inspect --format '{{.State.Status}}|{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' <name>` with a 10 s timeout and resolves `{ exists, status, health }`: on success `exists` is true and `status`/`health` come from splitting stdout on `|`; when stderr contains "No such" it resolves `{ exists: false, status: 'absent', health: 'none' }`; for any other failure (daemon down, timeout) it resolves `{ exists: null, status: 'unknown', health: 'unknown' }`. A failure is never reported as 'absent'.
+
+### 2.3 Service definitions (`src/services-config.js`)
+- [ ] `getServiceDefinitions({ homeDir })` returns a deeply frozen object with exactly two keys, `minecraft` and `nextcloud`. `homeDir` defaults to `os.homedir()`.
+- [ ] `minecraft`: label 'Minecraft', `projectDir` = homeDir/minecraft, `composeServices` ['mc'] (never 'playit'), `containers` ['minecraft'], `stopTimeoutSeconds` 60, `startTimeoutSeconds` 300, `ramEstimateMb` 1800, `readiness` { type: 'docker-health', container: 'minecraft' }.
+- [ ] `nextcloud`: label 'Nextcloud', `projectDir` = homeDir/nextcloud, `composeServices` ['app', 'db'], `containers` ['nextcloud-app-1', 'nextcloud-db-1'], `stopTimeoutSeconds` 30, `startTimeoutSeconds` 180, `ramEstimateMb` 900, `readiness` { type: 'http', url: 'http://127.0.0.1:8080/status.php' }.
+- [ ] Exports `ramGuard = { thresholdMb: 300 }` (frozen) and `findService(definitions, name)`, which returns the definition or null. It must use `Object.hasOwn` so names like `__proto__` or `constructor` return null.
+
+### 2.4 Tests for 2.1 to 2.3 (`test/exec.test.js`, `test/docker.test.js`, `test/services-config.test.js`)
+- [ ] All with fakes. No test calls real Docker.
+
+### 2.5 Readiness checks (`src/readiness.js`) (refined before its session)
+- [ ] `createReadiness({ docker, httpGet })` with `check(definition)` resolving `{ state, detail }` where state is `down`, `starting`, `ready` or `unknown`. Minecraft: container health 'healthy' is ready, running but not healthy is starting, absent or exited is down. Nextcloud: both containers running, then an injected `httpGet` of the status URL must return JSON with `installed: true` and `maintenance: false` to be ready.
+
+### 2.6 Service manager (`src/service-manager.js`) (refined before its session)
+- [ ] States `stopped`, `starting`, `running`, `stopping`, `error`. One operation at a time per service. `start(name)` and `stop(name)` return immediately with `{ accepted, reason }`. Start polls readiness every 3 s until ready or `startTimeoutSeconds` (then `error`). Stop runs the graceful `composeStop`, then verifies the containers are down. Injected `sleep` and clock so tests run fast. State is derived from Docker at startup and on `refresh()`.
+
+### 2.7 Service API (`src/services-api.js`) (refined before its session)
+- [ ] `GET /api/services`, `POST /api/services/:name/start`, `POST /api/services/:name/stop`. Unknown name 404, busy 409, accepted 202. All require auth. A tiny hook in `src/server.js` is added by the owner by hand.
+
+### 2.8 Owner verification
+- [ ] V5: `npm test` passes.
+- [ ] V6: on the server, start and stop both services through the API with curl, with real Docker.
+- [ ] V7: Claude has audited `exec.js`, `docker.js`, `service-manager.js`.
 
 ## Task 3: System stats and RAM guard
 
