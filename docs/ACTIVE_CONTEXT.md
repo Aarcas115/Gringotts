@@ -55,10 +55,10 @@ One Node process serves BOTH the JSON API and the static web UI. It is reachable
 
 ## Current state
 
-- Task 1 subtasks 1.1 to 1.3 are implemented and unverified.
+- Task 1 subtasks 1.1 to 1.3 are verified. Subtasks 1.4 to 1.6 are implemented with corrections applied and awaiting owner verification.
 
 ## Session log
 
-- (empty)
 - Implemented subtasks 1.1 to 1.3; awaiting owner verification.
 - Applied corrections session to subtasks 1.1 to 1.3.
+- Applied corrections to src/auth.js and tests, and updated the checklist.
